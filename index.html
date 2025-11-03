@@ -1,0 +1,965 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>EMF Sensor Monitor</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        background: linear-gradient(
+          135deg,
+          #0f0c29 0%,
+          #302b63 50%,
+          #24243e 100%
+        );
+        min-height: 100vh;
+        padding: 20px;
+        color: #fff;
+      }
+
+      .container {
+        max-width: 1600px;
+        margin: 0 auto;
+      }
+
+      header {
+        text-align: center;
+        margin-bottom: 30px;
+      }
+
+      h1 {
+        font-size: 2.5em;
+        margin-bottom: 10px;
+        text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+      }
+
+      .subtitle {
+        font-size: 1.1em;
+        opacity: 0.9;
+      }
+
+      .plot-section {
+        margin-bottom: 30px;
+      }
+
+      .plot-container {
+        background: rgba(30, 30, 45, 0.95);
+        border-radius: 15px;
+        padding: 25px;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+      }
+
+      .canvas-wrapper {
+        position: relative;
+        width: 100%;
+        height: 600px;
+        background: #1a1a2e;
+        border-radius: 10px;
+        overflow: hidden;
+        border: 1px solid rgba(255, 255, 255, 0.1);
+      }
+
+      #emfCanvas {
+        width: 100%;
+        height: 100%;
+        cursor: crosshair;
+      }
+
+      .controls-section {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+        gap: 20px;
+      }
+
+      .panel {
+        background: rgba(30, 30, 45, 0.95);
+        border-radius: 15px;
+        padding: 20px;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.5);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+      }
+
+      .panel h3 {
+        color: #e0e0e0;
+        margin-bottom: 15px;
+        font-size: 1.2em;
+      }
+
+      .sensor-card {
+        background: #16213e;
+        border-radius: 10px;
+        padding: 15px;
+        margin-bottom: 15px;
+        border-left: 5px solid #333;
+        transition: all 0.3s;
+        box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+      }
+
+      .sensor-card:hover {
+        transform: translateX(5px);
+        box-shadow: 0 6px 12px rgba(0, 0, 0, 0.5);
+      }
+
+      .sensor-card.very-low {
+        border-left-color: #28a745;
+      }
+      .sensor-card.low {
+        border-left-color: #20c997;
+      }
+      .sensor-card.medium {
+        border-left-color: #ffc107;
+      }
+      .sensor-card.high {
+        border-left-color: #fd7e14;
+      }
+      .sensor-card.very-high {
+        border-left-color: #dc3545;
+      }
+
+      .sensor-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 10px;
+      }
+
+      .sensor-name {
+        font-weight: bold;
+        font-size: 1.1em;
+        color: #e0e0e0;
+      }
+
+      .sensor-value {
+        font-size: 1.5em;
+        font-weight: bold;
+        color: #ffffff;
+      }
+
+      .sensor-status {
+        font-size: 0.9em;
+        margin-top: 5px;
+        padding: 5px 10px;
+        border-radius: 5px;
+        display: inline-block;
+      }
+
+      .status-very-low {
+        background: #28a745;
+        color: white;
+      }
+      .status-low {
+        background: #20c997;
+        color: white;
+      }
+      .status-medium {
+        background: #ffc107;
+        color: #333;
+      }
+      .status-high {
+        background: #fd7e14;
+        color: white;
+      }
+      .status-very-high {
+        background: #dc3545;
+        color: white;
+      }
+
+      .sensor-location {
+        font-size: 0.85em;
+        color: #a0a0a0;
+        margin-top: 5px;
+      }
+
+      .legend-item {
+        display: flex;
+        align-items: center;
+        margin-bottom: 10px;
+        color: #e0e0e0;
+      }
+
+      .legend-color {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        margin-right: 10px;
+        border: 2px solid rgba(255, 255, 255, 0.3);
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+      }
+
+      .control-group {
+        margin-bottom: 15px;
+      }
+
+      .control-group label {
+        display: block;
+        margin-bottom: 5px;
+        font-weight: 600;
+        color: #e0e0e0;
+      }
+
+      .control-group input[type="number"],
+      .control-group input[type="file"],
+      .control-group select {
+        width: 100%;
+        padding: 10px;
+        border: 2px solid rgba(255, 255, 255, 0.2);
+        border-radius: 5px;
+        font-size: 1em;
+        background: #16213e;
+        color: #fff;
+      }
+
+      .control-group input:focus,
+      .control-group select:focus {
+        outline: none;
+        border-color: #5b7cff;
+      }
+
+      button {
+        width: 100%;
+        padding: 12px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border: none;
+        border-radius: 8px;
+        font-size: 1em;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.3s;
+        box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        margin-bottom: 10px;
+      }
+
+      button:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+      }
+
+      button:active {
+        transform: translateY(0);
+      }
+
+      .btn-success {
+        background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+        box-shadow: 0 4px 15px rgba(56, 239, 125, 0.4);
+      }
+
+      .btn-success:hover {
+        box-shadow: 0 6px 20px rgba(56, 239, 125, 0.6);
+      }
+
+      .btn-danger {
+        background: linear-gradient(135deg, #eb3349 0%, #f45c43 100%);
+        box-shadow: 0 4px 15px rgba(235, 51, 73, 0.4);
+      }
+
+      .btn-danger:hover {
+        box-shadow: 0 6px 20px rgba(235, 51, 73, 0.6);
+      }
+
+      .btn-warning {
+        background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        box-shadow: 0 4px 15px rgba(245, 87, 108, 0.4);
+      }
+
+      .btn-warning:hover {
+        box-shadow: 0 6px 20px rgba(245, 87, 108, 0.6);
+      }
+
+      .btn-secondary {
+        background: linear-gradient(135deg, #4b6cb7 0%, #182848 100%);
+        box-shadow: 0 4px 15px rgba(75, 108, 183, 0.4);
+      }
+
+      .btn-secondary:hover {
+        box-shadow: 0 6px 20px rgba(75, 108, 183, 0.6);
+      }
+
+      .btn-info {
+        background: linear-gradient(135deg, #2193b0 0%, #6dd5ed 100%);
+        box-shadow: 0 4px 15px rgba(33, 147, 176, 0.4);
+      }
+
+      .btn-info:hover {
+        box-shadow: 0 6px 20px rgba(33, 147, 176, 0.6);
+      }
+
+      .info-text {
+        font-size: 0.85em;
+        color: #a0a0a0;
+        margin-top: 10px;
+      }
+
+      @media (max-width: 768px) {
+        h1 {
+          font-size: 1.8em;
+        }
+
+        .subtitle {
+          font-size: 0.9em;
+        }
+
+        .canvas-wrapper {
+          height: 400px;
+        }
+
+        .controls-section {
+          grid-template-columns: 1fr;
+        }
+
+        body {
+          padding: 10px;
+        }
+
+        .plot-container,
+        .panel {
+          padding: 15px;
+        }
+      }
+
+      @media (max-width: 480px) {
+        h1 {
+          font-size: 1.5em;
+        }
+
+        .canvas-wrapper {
+          height: 300px;
+        }
+
+        .sensor-value {
+          font-size: 1.2em;
+        }
+
+        button {
+          padding: 10px;
+          font-size: 0.95em;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <h1>🔬 EMF Sensor Monitor</h1>
+        <p class="subtitle">
+          Real-time Electromagnetic Field Intensity Visualization
+        </p>
+      </header>
+
+      <!-- Plot Section -->
+      <div class="plot-section">
+        <div class="plot-container">
+          <h2 style="color: #e0e0e0; margin-bottom: 15px">
+            Benchtop Area - 2D Scatter Plot
+          </h2>
+          <div class="canvas-wrapper">
+            <canvas id="emfCanvas"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Controls Section -->
+      <div class="controls-section">
+        <!-- Sensor Readings -->
+        <div class="panel">
+          <h3>📡 Sensor Readings</h3>
+          <div id="sensorReadings"></div>
+        </div>
+
+        <!-- Manual Input -->
+        <div class="panel">
+          <h3>⚙️ Manual Input</h3>
+          <div class="control-group">
+            <label>Sensor (1-<span id="maxSensor">3</span>):</label>
+            <input type="number" id="sensorId" min="1" max="3" value="1" />
+          </div>
+          <div class="control-group">
+            <label>EMF Level:</label>
+            <input type="number" id="emfValue" min="0" max="2000" value="250" />
+          </div>
+          <button onclick="updateSensorManually()">Update Sensor</button>
+          <button onclick="toggleSimulation()" class="btn-success">
+            Start Auto-Simulation
+          </button>
+        </div>
+
+        <!-- Add New Node -->
+        <div class="panel">
+          <h3>➕ Add New Node</h3>
+          <div class="control-group">
+            <label>X Position:</label>
+            <input type="number" id="newNodeX" min="0" max="600" value="200" />
+          </div>
+          <div class="control-group">
+            <label>Y Position:</label>
+            <input type="number" id="newNodeY" min="0" max="600" value="300" />
+          </div>
+          <div class="control-group">
+            <label>EMF Level:</label>
+            <input
+              type="number"
+              id="newNodeEMF"
+              min="0"
+              max="2000"
+              value="400"
+            />
+          </div>
+          <button onclick="addNewNode()">Add Node</button>
+        </div>
+
+        <!-- Delete Node -->
+        <div class="panel">
+          <h3>🗑️ Delete Node</h3>
+          <div class="control-group">
+            <label>Select Node to Delete:</label>
+            <select id="deleteNodeSelect"></select>
+          </div>
+          <button onclick="deleteSelectedNode()" class="btn-danger">
+            Delete Selected Node
+          </button>
+          <button onclick="removeLastNode()" class="btn-warning">
+            Delete Last Node
+          </button>
+          <button onclick="clearAllNodes()" class="btn-secondary">
+            Clear All Nodes
+          </button>
+        </div>
+
+        <!-- Import CSV -->
+        <div class="panel">
+          <h3>📁 Import CSV</h3>
+          <div class="control-group">
+            <label>Upload CSV File:</label>
+            <input type="file" id="csvFile" accept=".csv" />
+          </div>
+          <button onclick="loadCSV()">Load CSV Data</button>
+          <button onclick="downloadTemplate()" class="btn-info">
+            Download CSV Template
+          </button>
+          <div class="info-text">
+            CSV Format: x,y,emf<br />
+            Example: 150,200,350
+          </div>
+        </div>
+
+        <!-- Legend -->
+        <div class="panel">
+          <h3>EMF Level Scale</h3>
+          <div class="legend-item">
+            <div class="legend-color" style="background: #28a745"></div>
+            <div>
+              <strong>Very Low</strong><br />
+              <small>≤ 300</small>
+            </div>
+          </div>
+          <div class="legend-item">
+            <div class="legend-color" style="background: #20c997"></div>
+            <div>
+              <strong>Low</strong><br />
+              <small>301 - 500</small>
+            </div>
+          </div>
+          <div class="legend-item">
+            <div class="legend-color" style="background: #ffc107"></div>
+            <div>
+              <strong>Medium</strong><br />
+              <small>501 - 800</small>
+            </div>
+          </div>
+          <div class="legend-item">
+            <div class="legend-color" style="background: #fd7e14"></div>
+            <div>
+              <strong>High</strong><br />
+              <small>801 - 1000</small>
+            </div>
+          </div>
+          <div class="legend-item">
+            <div class="legend-color" style="background: #dc3545"></div>
+            <div>
+              <strong>Very High</strong><br />
+              <small>> 1000</small>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const canvas = document.getElementById("emfCanvas");
+      const ctx = canvas.getContext("2d");
+
+      // Set canvas size
+      function resizeCanvas() {
+        const rect = canvas.getBoundingClientRect();
+        canvas.width = rect.width * window.devicePixelRatio;
+        canvas.height = rect.height * window.devicePixelRatio;
+        ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+        drawPlot();
+      }
+
+      // Sensor data
+      let sensors = [
+        { id: 1, x: 150, y: 150, emf: 250, name: "Sensor 1" },
+        { id: 2, x: 450, y: 200, emf: 450, name: "Sensor 2" },
+        { id: 3, x: 300, y: 400, emf: 650, name: "Sensor 3" },
+      ];
+
+      let simulationRunning = false;
+      let simulationInterval;
+
+      function getEMFStatus(emf) {
+        if (emf <= 300)
+          return {
+            level: "Very Low",
+            class: "very-low",
+            statusClass: "status-very-low",
+            color: "#28a745",
+          };
+        if (emf <= 500)
+          return {
+            level: "Low",
+            class: "low",
+            statusClass: "status-low",
+            color: "#20c997",
+          };
+        if (emf <= 800)
+          return {
+            level: "Medium",
+            class: "medium",
+            statusClass: "status-medium",
+            color: "#ffc107",
+          };
+        if (emf <= 1000)
+          return {
+            level: "High",
+            class: "high",
+            statusClass: "status-high",
+            color: "#fd7e14",
+          };
+        return {
+          level: "Very High",
+          class: "very-high",
+          statusClass: "status-very-high",
+          color: "#dc3545",
+        };
+      }
+
+      function drawPlot() {
+        const rect = canvas.getBoundingClientRect();
+        const w = rect.width;
+        const h = rect.height;
+
+        ctx.clearRect(0, 0, w, h);
+
+        // Draw grid
+        ctx.strokeStyle = "#2a2a3e";
+        ctx.lineWidth = 1;
+        for (let i = 0; i <= 10; i++) {
+          ctx.beginPath();
+          ctx.moveTo((i * w) / 10, 0);
+          ctx.lineTo((i * w) / 10, h);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(0, (i * h) / 10);
+          ctx.lineTo(w, (i * h) / 10);
+          ctx.stroke();
+        }
+
+        // Draw axes labels
+        ctx.fillStyle = "#a0a0a0";
+        ctx.font = "14px Arial";
+        ctx.fillText("Benchtop X-axis (cm)", w / 2 - 60, h - 10);
+        ctx.save();
+        ctx.translate(15, h / 2 + 60);
+        ctx.rotate(-Math.PI / 2);
+        ctx.fillText("Benchtop Y-axis (cm)", 0, 0);
+        ctx.restore();
+
+        // Draw EMF field gradient
+        for (let x = 0; x < w; x += 10) {
+          for (let y = 0; y < h; y += 10) {
+            let totalInfluence = 0;
+            let weightedEMF = 0;
+
+            sensors.forEach((sensor) => {
+              const distance = Math.sqrt(
+                Math.pow(x - sensor.x, 2) + Math.pow(y - sensor.y, 2)
+              );
+              const influence = 1 / (1 + distance / 100);
+              totalInfluence += influence;
+              weightedEMF += sensor.emf * influence;
+            });
+
+            const avgEMF = weightedEMF / totalInfluence;
+            const status = getEMFStatus(avgEMF);
+            ctx.fillStyle = status.color + "15";
+            ctx.fillRect(x, y, 10, 10);
+          }
+        }
+
+        // Draw sensors
+        sensors.forEach((sensor) => {
+          const status = getEMFStatus(sensor.emf);
+
+          ctx.beginPath();
+          ctx.arc(sensor.x, sensor.y, 25, 0, Math.PI * 2);
+          ctx.fillStyle = status.color;
+          ctx.fill();
+          ctx.strokeStyle = "#fff";
+          ctx.lineWidth = 3;
+          ctx.stroke();
+
+          ctx.fillStyle = "#fff";
+          ctx.font = "bold 14px Arial";
+          ctx.textAlign = "center";
+          ctx.fillText(sensor.id, sensor.x, sensor.y + 5);
+
+          ctx.fillStyle = "#e0e0e0";
+          ctx.font = "bold 12px Arial";
+          ctx.fillText(sensor.emf, sensor.x, sensor.y - 35);
+        });
+      }
+
+      function updateSensorReadings() {
+        const container = document.getElementById("sensorReadings");
+
+        if (sensors.length === 0) {
+          container.innerHTML = `
+                    <div style="text-align: center; padding: 20px; color: #a0a0a0;">
+                        <p>📭 No sensors available</p>
+                        <p style="font-size: 0.9em; margin-top: 10px;">Add new sensors to start monitoring</p>
+                    </div>
+                `;
+        } else {
+          container.innerHTML = sensors
+            .map((sensor) => {
+              const status = getEMFStatus(sensor.emf);
+              return `
+                        <div class="sensor-card ${status.class}">
+                            <div class="sensor-header">
+                                <span class="sensor-name">${sensor.name}</span>
+                                <span class="sensor-value">${sensor.emf}</span>
+                            </div>
+                            <div class="sensor-status ${status.statusClass}">
+                                ${status.level}
+                            </div>
+                            <div class="sensor-location">
+                                Position: (${Math.round(
+                                  sensor.x
+                                )}, ${Math.round(sensor.y)})
+                            </div>
+                        </div>
+                    `;
+            })
+            .join("");
+        }
+
+        updateDeleteDropdown();
+      }
+
+      function updateDeleteDropdown() {
+        const select = document.getElementById("deleteNodeSelect");
+        if (sensors.length === 0) {
+          select.innerHTML = '<option value="">No sensors available</option>';
+        } else {
+          select.innerHTML = sensors
+            .map(
+              (sensor) =>
+                `<option value="${sensor.id}">${sensor.name} - EMF: ${sensor.emf}</option>`
+            )
+            .join("");
+        }
+      }
+
+      function updateSensorManually() {
+        const sensorId = parseInt(document.getElementById("sensorId").value);
+        const emfValue = parseInt(document.getElementById("emfValue").value);
+
+        if (sensorId >= 1 && sensorId <= sensors.length && emfValue >= 0) {
+          sensors[sensorId - 1].emf = emfValue;
+          drawPlot();
+          updateSensorReadings();
+        } else {
+          alert(`Please enter a sensor ID between 1 and ${sensors.length}`);
+        }
+      }
+
+      function addNewNode() {
+        const x = parseInt(document.getElementById("newNodeX").value);
+        const y = parseInt(document.getElementById("newNodeY").value);
+        const emf = parseInt(document.getElementById("newNodeEMF").value);
+
+        if (isNaN(x) || isNaN(y) || isNaN(emf)) {
+          alert("Please enter valid numbers for all fields");
+          return;
+        }
+
+        const rect = canvas.getBoundingClientRect();
+        const clampedX = Math.max(30, Math.min(rect.width - 30, x));
+        const clampedY = Math.max(30, Math.min(rect.height - 30, y));
+
+        const newId = sensors.length + 1;
+        sensors.push({
+          id: newId,
+          x: clampedX,
+          y: clampedY,
+          emf: emf,
+          name: `Sensor ${newId}`,
+        });
+
+        document.getElementById("sensorId").max = sensors.length;
+        document.getElementById("maxSensor").textContent = sensors.length;
+
+        drawPlot();
+        updateSensorReadings();
+
+        alert(`Node ${newId} added successfully!`);
+      }
+
+      function removeLastNode() {
+        if (sensors.length <= 0) {
+          alert("No sensors to remove.");
+          return;
+        }
+
+        sensors.pop();
+
+        if (sensors.length > 0) {
+          document.getElementById("sensorId").max = sensors.length;
+          document.getElementById("maxSensor").textContent = sensors.length;
+        } else {
+          document.getElementById("sensorId").max = 0;
+          document.getElementById("maxSensor").textContent = 0;
+        }
+
+        drawPlot();
+        updateSensorReadings();
+
+        if (sensors.length === 0) {
+          alert("All sensors removed! Add new sensors to continue monitoring.");
+        }
+      }
+
+      function deleteSelectedNode() {
+        if (sensors.length <= 0) {
+          alert("No sensors to delete.");
+          return;
+        }
+
+        const select = document.getElementById("deleteNodeSelect");
+        const selectedId = parseInt(select.value);
+
+        const index = sensors.findIndex((s) => s.id === selectedId);
+        if (index !== -1) {
+          const deletedName = sensors[index].name;
+          sensors.splice(index, 1);
+
+          sensors.forEach((sensor, idx) => {
+            sensor.id = idx + 1;
+            sensor.name = `Sensor ${idx + 1}`;
+          });
+
+          if (sensors.length > 0) {
+            document.getElementById("sensorId").max = sensors.length;
+            document.getElementById("maxSensor").textContent = sensors.length;
+          } else {
+            document.getElementById("sensorId").max = 0;
+            document.getElementById("maxSensor").textContent = 0;
+          }
+
+          drawPlot();
+          updateSensorReadings();
+
+          if (sensors.length === 0) {
+            alert(
+              `${deletedName} deleted! All sensors removed. Add new sensors to continue.`
+            );
+          } else {
+            alert(`${deletedName} deleted successfully!`);
+          }
+        }
+      }
+
+      function clearAllNodes() {
+        if (sensors.length === 0) {
+          alert("No sensors to clear.");
+          return;
+        }
+
+        // Clear the array
+        sensors.length = 0;
+
+        document.getElementById("sensorId").max = 0;
+        document.getElementById("maxSensor").textContent = 0;
+
+        const fileInput = document.getElementById("csvFile");
+        if (fileInput) {
+          fileInput.value = "";
+        }
+
+        drawPlot();
+        updateSensorReadings();
+
+        alert("All nodes cleared! Add new sensors to continue monitoring.");
+      }
+
+      function loadCSV() {
+        const fileInput = document.getElementById("csvFile");
+        const file = fileInput.files[0];
+
+        if (!file) {
+          alert("Please select a CSV file first");
+          return;
+        }
+
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          const text = e.target.result;
+          parseCSV(text);
+        };
+        reader.readAsText(file);
+      }
+
+      function parseCSV(text) {
+        const lines = text.trim().split("\n");
+        const newSensors = [];
+
+        lines.forEach((line, index) => {
+          const trimmedLine = line.trim();
+          if (trimmedLine === "" || trimmedLine.toLowerCase().startsWith("x")) {
+            return;
+          }
+
+          const values = trimmedLine.split(",").map((v) => v.trim());
+
+          if (values.length >= 3) {
+            const x = parseFloat(values[0]);
+            const y = parseFloat(values[1]);
+            const emf = parseFloat(values[2]);
+
+            if (!isNaN(x) && !isNaN(y) && !isNaN(emf)) {
+              const rect = canvas.getBoundingClientRect();
+              const clampedX = Math.max(30, Math.min(rect.width - 30, x));
+              const clampedY = Math.max(30, Math.min(rect.height - 30, y));
+
+              newSensors.push({
+                id: newSensors.length + 1,
+                x: clampedX,
+                y: clampedY,
+                emf: emf,
+                name: `Sensor ${newSensors.length + 1}`,
+              });
+            }
+          }
+        });
+
+        if (newSensors.length > 0) {
+          sensors = newSensors;
+          document.getElementById("sensorId").max = sensors.length;
+          document.getElementById("maxSensor").textContent = sensors.length;
+          drawPlot();
+          updateSensorReadings();
+          alert(`Successfully loaded ${sensors.length} sensors from CSV`);
+        } else {
+          alert("No valid sensor data found in CSV file");
+        }
+      }
+
+      function downloadTemplate() {
+        const csvContent = `x,y,emf
+150,150,250
+450,200,450
+300,400,650
+200,300,550
+350,350,750`;
+
+        const blob = new Blob([csvContent], { type: "text/csv" });
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "emf_sensors_template.csv";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.URL.revokeObjectURL(url);
+      }
+
+      function toggleSimulation() {
+        simulationRunning = !simulationRunning;
+        const btn = event.target;
+
+        if (simulationRunning) {
+          btn.textContent = "Stop Auto-Simulation";
+          btn.className = "btn-danger";
+
+          simulationInterval = setInterval(() => {
+            sensors.forEach((sensor) => {
+              sensor.emf = Math.max(
+                0,
+                Math.min(1500, sensor.emf + (Math.random() - 0.5) * 100)
+              );
+            });
+            drawPlot();
+            updateSensorReadings();
+          }, 1000);
+        } else {
+          btn.textContent = "Start Auto-Simulation";
+          btn.className = "btn-success";
+          clearInterval(simulationInterval);
+        }
+      }
+
+      // Allow dragging sensors
+      let draggedSensor = null;
+
+      canvas.addEventListener("mousedown", (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+
+        sensors.forEach((sensor) => {
+          const distance = Math.sqrt(
+            Math.pow(x - sensor.x, 2) + Math.pow(y - sensor.y, 2)
+          );
+          if (distance < 25) {
+            draggedSensor = sensor;
+          }
+        });
+      });
+
+      canvas.addEventListener("mousemove", (e) => {
+        if (draggedSensor) {
+          const rect = canvas.getBoundingClientRect();
+          draggedSensor.x = Math.max(
+            30,
+            Math.min(rect.width - 30, e.clientX - rect.left)
+          );
+          draggedSensor.y = Math.max(
+            30,
+            Math.min(rect.height - 30, e.clientY - rect.top)
+          );
+          drawPlot();
+          updateSensorReadings();
+        }
+      });
+
+      canvas.addEventListener("mouseup", () => {
+        draggedSensor = null;
+      });
+
+      // Initialize
+      window.addEventListener("resize", resizeCanvas);
+      resizeCanvas();
+      updateSensorReadings();
+    </script>
+  </body>
+</html>
